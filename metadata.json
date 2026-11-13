@@ -1,0 +1,6 @@
+{
+  "name": "Dibrugarh University SRMS",
+  "description": "Student Residential Management System for Dibrugarh University, Assam - comprehensive enterprise hostel, student, warden, and administration management ecosystem.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

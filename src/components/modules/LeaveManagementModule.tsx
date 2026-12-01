@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { db } from '../../data/mockDatabase';
+import { fetchLeaveRequests, useApiCollection } from '../../services/apiBridge';
 import { LeaveRequest } from '../../types/srms';
 import { FileText, CheckCircle2, XCircle, Phone, Calendar, UserCheck } from 'lucide-react';
 
 export const LeaveManagementModule: React.FC = () => {
   const [filter, setFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL');
-  const leaves = db.getLeaveRequests();
+  const leaves = useApiCollection<LeaveRequest>(fetchLeaveRequests, () => db.getLeaveRequests());
 
   const filtered = leaves.filter((l) => {
     if (filter === 'ALL') return true;

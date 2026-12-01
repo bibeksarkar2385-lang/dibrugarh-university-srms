@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { db } from '../../data/mockDatabase';
+import { fetchNotices, useApiCollection } from '../../services/apiBridge';
 import { Notice, AuditLog } from '../../types/srms';
 import { ShieldAlert, Bell, FileText, Plus, ShieldCheck, Search, Filter } from 'lucide-react';
 
@@ -10,7 +11,7 @@ export const NoticesReportsModule: React.FC = () => {
   const [noticeContent, setNoticeContent] = useState('');
   const [noticeType, setNoticeType] = useState<Notice['notice_type']>('HOSTEL');
 
-  const notices = db.getNotices();
+  const notices = useApiCollection<Notice>(fetchNotices, () => db.getNotices());
   const auditLogs = db.getAuditLogs();
 
   const handleCreateNotice = (e: React.FormEvent) => {

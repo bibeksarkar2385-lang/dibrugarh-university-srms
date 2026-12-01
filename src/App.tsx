@@ -18,6 +18,7 @@ import { ChiefWardenView } from './components/dashboard/views/ChiefWardenView';
 import { StudentView } from './components/dashboard/views/StudentView';
 import { SecurityGuardView } from './components/dashboard/views/SecurityGuardView';
 import { LibraryStaffView } from './components/dashboard/views/LibraryStaffView';
+import { RepresentativeDashboard } from './components/dashboard/views/RepresentativeDashboard';
 import {
   ViceChancellorView,
   RegistrarView,
@@ -140,16 +141,18 @@ export default function App() {
             return <RegistrarView onNavigateTab={(tab) => setDashboardTab(tab)} />;
           case 'WARDEN':
           case 'HOSTEL_ADMIN':
+            return <HostelWardenView onNavigateTab={(tab) => setDashboardTab(tab)} />;
           case 'PREFECT':
           case 'FLOOR_SECRETARY':
-            return <HostelWardenView onNavigateTab={(tab) => setDashboardTab(tab)} />;
+            return <RepresentativeDashboard role={currentUser.role} />;
           case 'PARENT':
             return <ParentView />;
           case 'HOD':
+            return <HodView role="HOD" />;
           case 'FACULTY':
-            return <HodView />;
+            return <HodView role="FACULTY" />;
           case 'SYSTEM_ADMIN':
-            return <SystemAdminView />;
+            return <SystemAdminView onNavigateTab={(tab) => setDashboardTab(tab)} />;
           default:
             return <ChiefWardenView onNavigateTab={(tab) => setDashboardTab(tab)} />;
         }

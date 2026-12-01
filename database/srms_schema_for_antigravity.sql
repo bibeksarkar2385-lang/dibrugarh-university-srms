@@ -1,6 +1,6 @@
 -- MySQL dump 10.13  Distrib 9.6.0, for macos15 (arm64)
 --
--- Host: localhost    Database: srms_hostel_management
+-- Host: 127.0.0.1    Database: srms_hostel_management
 -- ------------------------------------------------------
 -- Server version	9.6.0
 
@@ -14,14 +14,6 @@
 /*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
 /*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
 /*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
-SET @MYSQLDUMP_TEMP_LOG_BIN = @@SESSION.SQL_LOG_BIN;
-SET @@SESSION.SQL_LOG_BIN= 0;
-
---
--- GTID state at the beginning of the backup 
---
-
-SET @@GLOBAL.GTID_PURGED=/*!80000 '+'*/ '0a52d508-099c-11f1-bc18-47ca1f3ac635:1-1033';
 
 --
 -- Table structure for table `academic_semesters`
@@ -678,7 +670,7 @@ CREATE TABLE `roles` (
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`role_id`),
   UNIQUE KEY `role_name` (`role_name`)
-) ENGINE=InnoDB AUTO_INCREMENT=14 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -826,6 +818,21 @@ CREATE TABLE `rooms` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `schema_migrations`
+--
+
+DROP TABLE IF EXISTS `schema_migrations`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `schema_migrations` (
+  `version` varchar(100) NOT NULL,
+  `description` varchar(255) NOT NULL,
+  `applied_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`version`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `security_deposits`
 --
 
@@ -951,6 +958,33 @@ CREATE TABLE `student_academic_results` (
   CONSTRAINT `fk_result_student` FOREIGN KEY (`student_id`) REFERENCES `students` (`student_id`),
   CONSTRAINT `chk_cgpa` CHECK (((`cgpa` is null) or ((`cgpa` >= 0) and (`cgpa` <= 10)))),
   CONSTRAINT `chk_sgpa` CHECK (((`sgpa` is null) or ((`sgpa` >= 0) and (`sgpa` <= 10))))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `student_account_lifecycle`
+--
+
+DROP TABLE IF EXISTS `student_account_lifecycle`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `student_account_lifecycle` (
+  `lifecycle_id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `student_id` bigint unsigned NOT NULL,
+  `user_id` bigint unsigned NOT NULL,
+  `account_status` enum('NOT_PROVISIONED','ACTIVE','SUSPENDED_HOSTEL_ENDED','SUSPENDED_ADMIN','REACTIVATED') NOT NULL DEFAULT 'NOT_PROVISIONED',
+  `triggering_allocation_id` bigint unsigned DEFAULT NULL,
+  `activated_at` datetime DEFAULT NULL,
+  `suspended_at` datetime DEFAULT NULL,
+  `suspension_reason` varchar(255) DEFAULT NULL,
+  `reactivated_at` datetime DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`lifecycle_id`),
+  UNIQUE KEY `uq_lifecycle_student` (`student_id`),
+  UNIQUE KEY `uq_lifecycle_user` (`user_id`),
+  CONSTRAINT `fk_lifecycle_student` FOREIGN KEY (`student_id`) REFERENCES `students` (`student_id`),
+  CONSTRAINT `fk_lifecycle_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -1122,16 +1156,21 @@ DROP TABLE IF EXISTS `users`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `users` (
   `user_id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `username` varchar(100) NOT NULL,
+  `username` varchar(150) NOT NULL,
   `password_hash` varchar(255) NOT NULL,
   `email` varchar(150) DEFAULT NULL,
   `is_active` tinyint(1) DEFAULT '1',
+  `must_change_password` tinyint(1) NOT NULL DEFAULT '1',
+  `password_changed_at` datetime DEFAULT NULL,
+  `last_login_at` datetime DEFAULT NULL,
+  `failed_login_attempts` int unsigned NOT NULL DEFAULT '0',
+  `locked_until` datetime DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`user_id`),
   UNIQUE KEY `username` (`username`),
   UNIQUE KEY `email` (`email`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -1339,6 +1378,14 @@ CREATE TABLE `warden_assignments` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Dumping events for database 'srms_hostel_management'
+--
+
+--
+-- Dumping routines for database 'srms_hostel_management'
+--
+
+--
 -- Final view structure for view `v_current_student_allocations`
 --
 
@@ -1499,7 +1546,6 @@ CREATE TABLE `warden_assignments` (
 /*!50001 SET character_set_client      = @saved_cs_client */;
 /*!50001 SET character_set_results     = @saved_cs_results */;
 /*!50001 SET collation_connection      = @saved_col_connection */;
-SET @@SESSION.SQL_LOG_BIN = @MYSQLDUMP_TEMP_LOG_BIN;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
@@ -1510,4 +1556,4 @@ SET @@SESSION.SQL_LOG_BIN = @MYSQLDUMP_TEMP_LOG_BIN;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-11-11 16:36:36
+-- Dump completed on 2026-11-16 16:28:58

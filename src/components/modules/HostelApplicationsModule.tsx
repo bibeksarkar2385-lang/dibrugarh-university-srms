@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { db } from '../../data/mockDatabase';
+import { fetchApplications, useApiCollection } from '../../services/apiBridge';
 import { HostelApplication } from '../../types/srms';
 import { ClipboardList, CheckCircle2, XCircle, Search, Filter, ShieldCheck, User } from 'lucide-react';
 
@@ -10,7 +11,7 @@ export const HostelApplicationsModule: React.FC = () => {
   const [decisionType, setDecisionType] = useState<'APPROVED' | 'REJECTED'>('APPROVED');
   const [remarks, setRemarks] = useState('');
 
-  const applications = db.getApplications();
+  const applications = useApiCollection<HostelApplication>(fetchApplications, () => db.getApplications());
 
   const filtered = applications.filter((app) => {
     if (filter === 'ALL') return true;

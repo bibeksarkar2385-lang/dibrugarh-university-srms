@@ -1,208 +1,257 @@
-import React, { useState } from 'react';
-import { db } from '../../data/mockDatabase';
-import { FeeRecord } from '../../types/srms';
-import { CreditCard, CheckCircle2, Clock, Receipt, Plus, Search, Filter } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Clock3,
+  CreditCard,
+  RefreshCw,
+  Search,
+} from 'lucide-react';
+import { fetchFees } from '../../services/apiBridge';
+import type { FeeRecord } from '../../types/srms';
+
+const panelClass = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm';
+type FeeStatusFilter = 'ALL' | FeeRecord['status'];
+
+function formatCurrency(value: number): string {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
+function formatDate(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
 
 export const FeesPaymentsModule: React.FC = () => {
-  const [payModalFee, setPayModalFee] = useState<FeeRecord | null>(null);
-  const [receiptModal, setReceiptModal] = useState<any>(null);
+  const [fees, setFees] = useState<FeeRecord[]>([]);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<FeeStatusFilter>('ALL');
 
-  const fees = db.getFees();
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setErrorMessage('');
 
-  const totalBilled = fees.reduce((a, b) => a + b.amount, 0);
-  const totalCollected = fees.reduce((a, b) => a + b.paid_amount, 0);
-  const totalOutstanding = totalBilled - totalCollected;
-
-  const handlePay = (fee: FeeRecord) => {
-    const res = db.payFee(fee.fee_id, fee.amount, 'UPI');
-    if (res) {
-      setPayModalFee(null);
-      setReceiptModal({
-        ...res,
-        feeDescription: fee.description,
-        studentName: fee.student_name,
-        registrationNo: fee.registration_no,
+    fetchFees()
+      .then((records) => {
+        if (active) setFees(records);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setFees([]);
+          setErrorMessage(error instanceof Error ? error.message : 'Unable to load fee records.');
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
-    }
+
+    return () => {
+      active = false;
+    };
+  }, [refreshKey]);
+
+  const totalBilled = fees.reduce((total, fee) => total + fee.amount, 0);
+  const totalCollected = fees.reduce((total, fee) => total + fee.paid_amount, 0);
+  const totalOutstanding = fees.reduce(
+    (total, fee) => total + Math.max(0, fee.amount - fee.paid_amount),
+    0,
+  );
+  const collectionRate = totalBilled > 0 ? (totalCollected / totalBilled) * 100 : null;
+
+  const visibleFees = useMemo(() => {
+    const normalizedSearch = search.trim().toLocaleLowerCase();
+    return fees.filter((fee) => {
+      const matchesStatus = statusFilter === 'ALL' || fee.status === statusFilter;
+      const searchText =
+        `${fee.student_name} ${fee.registration_no} ${fee.fee_type} ${fee.description ?? ''}`.toLocaleLowerCase();
+      return matchesStatus && (!normalizedSearch || searchText.includes(normalizedSearch));
+    });
+  }, [fees, search, statusFilter]);
+
+  const metrics = [
+    { label: 'Total invoiced', value: errorMessage ? '—' : formatCurrency(totalBilled), detail: errorMessage || `${fees.length} fee records`, icon: CreditCard, tone: 'blue' },
+    { label: 'Payments recorded', value: errorMessage ? '—' : formatCurrency(totalCollected), detail: errorMessage || (collectionRate === null ? 'No invoices recorded' : `${collectionRate.toFixed(1)}% collected`), icon: CheckCircle2, tone: 'green' },
+    { label: 'Outstanding balance', value: errorMessage ? '—' : formatCurrency(totalOutstanding), detail: errorMessage || 'Remaining across current records', icon: Clock3, tone: 'amber' },
+  ];
+  const metricTone: Record<string, string> = {
+    blue: 'bg-blue-50 text-blue-700',
+    green: 'bg-emerald-50 text-emerald-700',
+    amber: 'bg-amber-50 text-amber-700',
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+    <section className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
-            Mess & Hostel Fees Accounting
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">Finance</p>
+          <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+            Fees & Payments
           </h2>
-          <p className="text-xs text-slate-500 font-mono mt-0.5">
-            SQL Tables: <code className="text-slate-700">fees, payments, receipts, v_student_fee_balance</code>
+          <p className="mt-1 max-w-2xl text-sm text-slate-500">
+            Fee balances are calculated from invoices and recorded successful or refunded payments.
           </p>
         </div>
+        <button
+          type="button"
+          onClick={() => setRefreshKey((key) => key + 1)}
+          disabled={loading}
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          Refresh data
+        </button>
       </div>
 
-      {/* Financial Overview Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 font-mono">
-        <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
-          <div className="text-xs text-slate-500 mb-1">Total Invoiced Amount</div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">
-            ₹{totalBilled.toLocaleString()}
-          </div>
-          <div className="text-[11px] text-slate-400 mt-1">Hostel Rent & Mess Bills</div>
-        </div>
-
-        <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
-          <div className="text-xs text-slate-500 mb-1">Collections Realized</div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-emerald-600 tabular-nums">
-            ₹{totalCollected.toLocaleString()}
-          </div>
-          <div className="text-[11px] text-slate-400 mt-1">
-            {Math.round((totalCollected / totalBilled) * 100)}% Recovery Rate
-          </div>
-        </div>
-
-        <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
-          <div className="text-xs text-slate-500 mb-1">Outstanding Receivables</div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-amber-600 tabular-nums">
-            ₹{totalOutstanding.toLocaleString()}
-          </div>
-          <div className="text-[11px] text-slate-400 mt-1">Due within November</div>
-        </div>
-      </div>
-
-      {/* Invoices Ledger Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-          <h3 className="text-sm font-bold text-slate-900 font-mono uppercase tracking-wider">
-            Student Fee Statements Ledger
-          </h3>
-          <span className="text-xs font-mono text-slate-500 font-bold">{fees.length} Invoices</span>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-600 font-mono uppercase text-[11px] border-b border-slate-200">
-              <tr>
-                <th className="py-3 px-4">Resident Scholar</th>
-                <th className="py-3 px-4">Fee Category</th>
-                <th className="py-3 px-4">Description / Session</th>
-                <th className="py-3 px-4 text-right">Invoiced</th>
-                <th className="py-3 px-4 text-right">Paid</th>
-                <th className="py-3 px-4 text-center">Status</th>
-                <th className="py-3 px-4 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {fees.map((fee) => (
-                <tr key={fee.fee_id} className="hover:bg-slate-50 transition-colors">
-                  <td className="py-3.5 px-4 font-bold text-slate-900">
-                    <div>{fee.student_name}</div>
-                    <div className="text-[10px] text-slate-500 font-mono">{fee.registration_no}</div>
-                  </td>
-                  <td className="py-3.5 px-4">
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold">
-                      {fee.fee_type}
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-4 text-slate-600">
-                    <div>{fee.description}</div>
-                    <div className="text-[10px] text-slate-400 font-mono">Due: {fee.due_date}</div>
-                  </td>
-                  <td className="py-3.5 px-4 text-right font-mono font-bold text-slate-900 tabular-nums">
-                    ₹{fee.amount.toLocaleString()}
-                  </td>
-                  <td className="py-3.5 px-4 text-right font-mono font-bold text-emerald-700 tabular-nums">
-                    ₹{fee.paid_amount.toLocaleString()}
-                  </td>
-                  <td className="py-3.5 px-4 text-center">
-                    <span
-                      className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold ${
-                        fee.status === 'PAID'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : fee.status === 'PARTIAL'
-                          ? 'bg-blue-100 text-blue-800'
-                          : 'bg-amber-100 text-amber-800'
-                      }`}
-                    >
-                      {fee.status}
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-4 text-right">
-                    {fee.status === 'PAID' ? (
-                      <button
-                        onClick={() =>
-                          setReceiptModal({
-                            receiptNumber: 'DU-REC-2026-881920',
-                            amount: fee.amount,
-                            paidAt: '2026-08-15',
-                            method: 'ONLINE NETBANKING',
-                            feeDescription: fee.description,
-                            studentName: fee.student_name,
-                            registrationNo: fee.registration_no,
-                          })
-                        }
-                        className="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <Receipt className="w-3.5 h-3.5" />
-                        <span>Receipt</span>
-                      </button>
-                    ) : (
-                      <button
-                        onClick={() => handlePay(fee)}
-                        className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold uppercase tracking-wider cursor-pointer"
-                      >
-                        Pay Now
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Printable Receipt Modal */}
-      {receiptModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 text-slate-900 shadow-2xl border border-slate-200 font-mono">
-            <div className="text-center pb-3 border-b border-slate-200">
-              <div className="text-xs font-bold text-amber-600">DIBRUGARH UNIVERSITY</div>
-              <h4 className="text-sm font-bold text-slate-900">Hostel Electronic Receipt</h4>
-              <div className="text-[10px] text-slate-400">Receipt #{receiptModal.receiptNumber}</div>
+      {errorMessage && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+            <div>
+              <h3 className="font-semibold">Live fee data is unavailable</h3>
+              <p className="mt-1 leading-relaxed">{errorMessage}</p>
             </div>
-
-            <div className="my-4 space-y-2 text-xs">
-              <div className="flex justify-between">
-                <span className="text-slate-500">Student:</span>
-                <span className="font-bold">{receiptModal.studentName}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Reg No:</span>
-                <span className="font-bold">{receiptModal.registrationNo}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Description:</span>
-                <span>{receiptModal.feeDescription}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Mode:</span>
-                <span>{receiptModal.method}</span>
-              </div>
-              <div className="flex justify-between pt-2 border-t border-slate-200 text-sm font-bold">
-                <span>Amount Paid:</span>
-                <span className="text-emerald-700">₹{receiptModal.amount.toLocaleString()}</span>
-              </div>
-            </div>
-
-            <button
-              onClick={() => setReceiptModal(null)}
-              className="w-full mt-2 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#101C36] text-white hover:bg-slate-800"
-            >
-              Close
-            </button>
           </div>
         </div>
       )}
-    </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {metrics.map((metric) => {
+          const Icon = metric.icon;
+          return (
+            <article key={metric.label} className={panelClass}>
+              <div className="flex items-start justify-between gap-3">
+                <p className="text-sm font-medium text-slate-500">{metric.label}</p>
+                <span className={`rounded-xl p-2.5 ${metricTone[metric.tone]}`}>
+                  <Icon className="h-5 w-5" />
+                </span>
+              </div>
+              <p className="mt-4 text-2xl font-bold tracking-tight text-slate-950 tabular-nums">
+                {metric.value}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">{metric.detail}</p>
+            </article>
+          );
+        })}
+      </div>
+
+      <article className={`${panelClass} overflow-hidden p-0`}>
+        <div className="flex flex-col gap-4 border-b border-slate-100 p-5 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <h3 className="text-base font-semibold text-slate-900">Fee ledger</h3>
+            <p className="mt-1 text-sm text-slate-500">
+              Showing {visibleFees.length} of {fees.length} accessible records
+            </p>
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <label className="relative block">
+              <span className="sr-only">Search fee records</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search student or fee…"
+                className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 sm:w-64"
+              />
+            </label>
+            <label>
+              <span className="sr-only">Filter by payment status</span>
+              <select
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value as FeeStatusFilter)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 sm:w-44"
+              >
+                <option value="ALL">All statuses</option>
+                <option value="PENDING">Pending</option>
+                <option value="PARTIAL">Partially paid</option>
+                <option value="PAID">Paid</option>
+                <option value="CANCELLED">Cancelled</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        {loading && fees.length === 0 ? (
+          <p className="p-6 text-sm text-slate-500">Loading live fee records…</p>
+        ) : !errorMessage && visibleFees.length === 0 ? (
+          <p className="p-6 text-sm text-slate-500">
+            {fees.length === 0 ? 'No fee records are available.' : 'No records match these filters.'}
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[850px] text-left text-sm">
+              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-5 py-3 font-medium">Student</th>
+                  <th className="px-5 py-3 font-medium">Fee details</th>
+                  <th className="px-5 py-3 text-right font-medium">Invoiced</th>
+                  <th className="px-5 py-3 text-right font-medium">Paid</th>
+                  <th className="px-5 py-3 text-right font-medium">Balance</th>
+                  <th className="px-5 py-3 font-medium">Due date</th>
+                  <th className="px-5 py-3 font-medium">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {visibleFees.map((fee) => (
+                  <tr key={fee.fee_id} className="transition-colors hover:bg-slate-50/80">
+                    <td className="px-5 py-4">
+                      <p className="font-semibold text-slate-900">{fee.student_name}</p>
+                      <p className="mt-0.5 text-xs text-slate-500">{fee.registration_no}</p>
+                    </td>
+                    <td className="px-5 py-4">
+                      <p className="font-medium text-slate-800">{fee.description || fee.fee_type.replaceAll('_', ' ')}</p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {fee.fee_type.replaceAll('_', ' ')}{fee.academic_year ? ` · ${fee.academic_year}` : ''}
+                      </p>
+                    </td>
+                    <td className="px-5 py-4 text-right tabular-nums text-slate-700">
+                      {formatCurrency(fee.amount)}
+                    </td>
+                    <td className="px-5 py-4 text-right tabular-nums text-emerald-700">
+                      {formatCurrency(fee.paid_amount)}
+                    </td>
+                    <td className="px-5 py-4 text-right font-semibold tabular-nums text-slate-900">
+                      {formatCurrency(Math.max(0, fee.amount - fee.paid_amount))}
+                    </td>
+                    <td className="px-5 py-4 text-slate-600">
+                      {fee.due_date ? formatDate(fee.due_date) : '—'}
+                    </td>
+                    <td className="px-5 py-4">
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
+                          fee.status === 'PAID'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : fee.status === 'PARTIAL'
+                              ? 'bg-blue-50 text-blue-700'
+                              : fee.status === 'CANCELLED'
+                                ? 'bg-slate-100 text-slate-600'
+                                : 'bg-amber-50 text-amber-800'
+                        }`}
+                      >
+                        {fee.status.toLocaleLowerCase().replace(/^./, (value) => value.toUpperCase())}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </article>
+
+      <p className="text-xs leading-relaxed text-slate-500">
+        Payment processing and receipt issuance are not connected in this application. No payment is initiated or simulated from this ledger.
+      </p>
+    </section>
   );
 };

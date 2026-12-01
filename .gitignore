@@ -1,8 +1,42 @@
-node_modules/
-build/
-dist/
-coverage/
-.DS_Store
-*.log
-.env*
+# Environment and secrets
+.env
+.env.*
 !.env.example
+backend/.env
+SRMS_LOGIN_CREDENTIALS.txt
+*.pem
+*.key
+
+# Dependencies and generated builds
+node_modules/
+vendor/
+dist/
+build/
+coverage/
+
+# Logs and local files
+logs/
+backend/logs/
+.DS_Store
+.vscode/
+.idea/
+
+# Private application and database data
+backend/private/
+database/private/
+database/backups/
+database/diagrams/
+
+# Backup and archive files
+*.backup
+*.backup-*
+*.bak
+*.dump
+*.zip
+*.tar.gz
+
+# Private staff and student registers
+docs/SRMS_HOD_EMAIL_REGISTER.md
+docs/SRMS_WARDEN_EMAIL_REGISTER.md
+docs/SRMS_HOD_PROVISIONING_PREVIEW.md
+docs/SRMS_STUDENT_HOSTEL_DISCREPANCY_REPORT.md

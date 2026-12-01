@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { db } from '../../data/mockDatabase';
+import { fetchComplaints, useApiCollection } from '../../services/apiBridge';
 import { Complaint } from '../../types/srms';
 import { AlertCircle, CheckCircle2, Clock, Wrench, Plus, Filter, User } from 'lucide-react';
 
@@ -10,7 +11,7 @@ export const ComplaintsModule: React.FC = () => {
   const [selectedComp, setSelectedComp] = useState<Complaint | null>(null);
   const [resolutionRemarks, setResolutionRemarks] = useState('');
 
-  const complaints = db.getComplaints();
+  const complaints = useApiCollection<Complaint>(fetchComplaints, () => db.getComplaints());
 
   const filtered = complaints.filter((c) => {
     const matchesStatus = statusFilter === 'ALL' || c.status === statusFilter;

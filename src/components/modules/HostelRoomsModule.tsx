@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { db } from '../../data/mockDatabase';
+import { fetchHostels, fetchRooms, useApiCollection } from '../../services/apiBridge';
 import { Room, Hostel } from '../../types/srms';
 import { Building2, BedDouble, Users, CheckCircle2, AlertTriangle, Layers, Plus, Filter } from 'lucide-react';
 
 export const HostelRoomsModule: React.FC = () => {
   const [selectedHostelId, setSelectedHostelId] = useState<number>(1);
-  const hostels = db.getHostels();
-  const rooms = db.getRooms();
+  const hostels = useApiCollection<Hostel>(fetchHostels, () => db.getHostels());
+  const rooms = useApiCollection<Room>(fetchRooms, () => db.getRooms());
 
   const currentHostel = hostels.find((h) => h.hostel_id === selectedHostelId) || hostels[0];
   const hostelRooms = rooms.filter((r) => r.hostel_name?.includes(currentHostel.hostel_code) || r.hostel_name?.includes(currentHostel.hostel_name.split(' ')[0]));

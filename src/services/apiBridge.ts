@@ -4,6 +4,30 @@
  * along with mock runtime handlers and PHP endpoint code generators.
  */
 
+import { useEffect, useState } from 'react';
+import type {
+  AcademicResult,
+  AcademicDashboardOverview,
+  Complaint,
+  FeeRecord,
+  GateLog,
+  Hostel,
+  HostelOperationsOverview,
+  LibraryDashboardOverview,
+  ParentDashboardOverview,
+  HostelApplication,
+  LeaveRequest,
+  Notice,
+  Room,
+  RepresentativeDashboardOverview,
+  SecurityDashboardOverview,
+  Student,
+  StudentDashboardOverview,
+  SystemAdminOverview,
+  UniversityDashboardOverview,
+  User,
+} from '../types/srms';
+
 export interface PhpEndpointDoc {
   endpoint: string;
   method: 'GET' | 'POST' | 'PUT' | 'DELETE';
@@ -173,3 +197,321 @@ try {
 ?>`,
   },
 ];
+
+export interface ApiEnvelope<T> {
+  status: 'success' | 'error';
+  message?: string;
+  data?: T;
+  users?: T;
+  hostels?: T;
+  students?: T;
+  rooms?: T;
+  applications?: T;
+  fees?: T;
+  complaints?: T;
+  leave?: T;
+  notices?: T;
+  gate?: T;
+  academic?: T;
+  token?: string;
+  user?: T;
+}
+
+const API_BASE_URL = '';
+
+async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      ...(init.headers ?? {}),
+    },
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as ApiEnvelope<T> & Record<string, unknown>;
+
+  if (!response.ok) {
+    throw new Error(
+      typeof payload.message === 'string' ? payload.message : `Request failed with status ${response.status}`,
+    );
+  }
+
+  return payload as T;
+}
+
+export async function loginWithApi(username: string, password: string, portal?: string) {
+  try {
+    const response = await apiRequest<ApiEnvelope<User>>('/api/auth/login.php', {
+      method: 'POST',
+      body: JSON.stringify({ username, password, portal }),
+    });
+
+    if (response.status === 'success' && response.user) {
+      return { ok: true, user: response.user, message: response.message ?? 'Welcome back.' };
+    }
+
+    return {
+      ok: false,
+      message: response.message ?? 'Unable to authenticate with the SRMS backend.',
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : 'The SRMS backend is currently unavailable.',
+    };
+  }
+}
+
+export async function fetchHostels(): Promise<Hostel[]> {
+  try {
+    const response = await apiRequest<ApiEnvelope<Hostel[]>>('/api/hostels/index.php');
+    const payload = Array.isArray(response.data) ? response.data : Array.isArray(response.hostels) ? response.hostels : [];
+    return payload;
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchStudents(): Promise<Student[]> {
+  const response = await apiRequest<ApiEnvelope<Student[]>>('/api/students/index.php');
+  if (response.status !== 'success' || !Array.isArray(response.data)) {
+    throw new Error(response.message ?? 'Unable to load student records.');
+  }
+  return response.data;
+}
+
+export async function fetchOccupancy() {
+  try {
+    return await apiRequest<ApiEnvelope<Record<string, number>> | { status: 'success'; data: Record<string, number> }>('/api/hostels/occupancy.php');
+  } catch {
+    return { status: 'error', message: 'Unable to load hostel occupancy.' };
+  }
+}
+
+export async function fetchRooms(): Promise<Room[]> {
+  try {
+    const response = await apiRequest<ApiEnvelope<Room[]>>('/api/hostels/rooms.php');
+    const payload = Array.isArray(response.data)
+      ? response.data
+      : Array.isArray(response.rooms)
+        ? (response.rooms as Room[])
+        : [];
+    return payload as Room[];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchApplications(): Promise<HostelApplication[]> {
+  try {
+    const response = await apiRequest<ApiEnvelope<HostelApplication[]>>('/api/applications/index.php');
+    const payload = Array.isArray(response.data)
+      ? response.data
+      : Array.isArray(response.applications)
+        ? (response.applications as HostelApplication[])
+        : [];
+    return payload as HostelApplication[];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchFees(): Promise<FeeRecord[]> {
+  const response = await apiRequest<ApiEnvelope<FeeRecord[]>>('/api/fees/index.php');
+  if (response.status !== 'success' || !Array.isArray(response.data)) {
+    throw new Error(response.message ?? 'Unable to load fee records.');
+  }
+  return response.data;
+}
+
+export async function fetchComplaints(): Promise<Complaint[]> {
+  try {
+    const response = await apiRequest<ApiEnvelope<Complaint[]>>('/api/complaints/index.php');
+    const payload = Array.isArray(response.data)
+      ? response.data
+      : Array.isArray(response.complaints)
+        ? (response.complaints as Complaint[])
+        : [];
+    return payload as Complaint[];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchLeaveRequests(): Promise<LeaveRequest[]> {
+  try {
+    const response = await apiRequest<ApiEnvelope<LeaveRequest[]>>('/api/leave/index.php');
+    const payload = Array.isArray(response.data)
+      ? response.data
+      : Array.isArray(response.leave)
+        ? (response.leave as LeaveRequest[])
+        : [];
+    return payload as LeaveRequest[];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchNotices(): Promise<Notice[]> {
+  try {
+    const response = await apiRequest<ApiEnvelope<Notice[]>>('/api/notices/index.php');
+    const payload = Array.isArray(response.data)
+      ? response.data
+      : Array.isArray(response.notices)
+        ? (response.notices as Notice[])
+        : [];
+    return payload as Notice[];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchGateRecords(): Promise<GateLog[]> {
+  try {
+    const response = await apiRequest<ApiEnvelope<GateLog[]>>('/api/gate/index.php');
+    const payload = Array.isArray(response.data)
+      ? response.data
+      : Array.isArray(response.gate)
+        ? (response.gate as GateLog[])
+        : [];
+    return payload as GateLog[];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchAcademicResults(): Promise<AcademicResult[]> {
+  try {
+    const response = await apiRequest<ApiEnvelope<AcademicResult[]>>('/api/academic/index.php');
+    const payload = Array.isArray(response.data)
+      ? response.data
+      : Array.isArray(response.academic)
+        ? (response.academic as AcademicResult[])
+        : [];
+    return payload as AcademicResult[];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchSystemAdminOverview(): Promise<SystemAdminOverview> {
+  const response = await apiRequest<ApiEnvelope<SystemAdminOverview>>('/api/admin/overview.php');
+  if (response.status !== 'success' || !response.data) {
+    throw new Error(response.message ?? 'Unable to load System Administrator data.');
+  }
+  return response.data;
+}
+
+export async function fetchHostelOperationsOverview(): Promise<HostelOperationsOverview> {
+  const response = await apiRequest<ApiEnvelope<HostelOperationsOverview>>(
+    '/api/dashboard/hostel-operations.php',
+  );
+  if (response.status !== 'success' || !response.data) {
+    throw new Error(response.message ?? 'Unable to load hostel operations data.');
+  }
+  return response.data;
+}
+
+export async function fetchAcademicDashboardOverview(): Promise<AcademicDashboardOverview> {
+  const response = await apiRequest<ApiEnvelope<AcademicDashboardOverview>>(
+    '/api/dashboard/academic.php',
+  );
+  if (response.status !== 'success' || !response.data) {
+    throw new Error(response.message ?? 'Unable to load academic dashboard data.');
+  }
+  return response.data;
+}
+
+export async function fetchStudentDashboardOverview(): Promise<StudentDashboardOverview> {
+  const response = await apiRequest<ApiEnvelope<StudentDashboardOverview>>(
+    '/api/dashboard/student.php',
+  );
+  if (response.status !== 'success' || !response.data) {
+    throw new Error(response.message ?? 'Unable to load student dashboard data.');
+  }
+  return response.data;
+}
+
+export async function fetchParentDashboardOverview(): Promise<ParentDashboardOverview> {
+  const response = await apiRequest<ApiEnvelope<ParentDashboardOverview>>(
+    '/api/dashboard/parent.php',
+  );
+  if (response.status !== 'success' || !response.data) {
+    throw new Error(response.message ?? 'Unable to load parent dashboard data.');
+  }
+  return response.data;
+}
+
+export async function fetchUniversityDashboardOverview(): Promise<UniversityDashboardOverview> {
+  const response = await apiRequest<ApiEnvelope<UniversityDashboardOverview>>(
+    '/api/dashboard/university.php',
+  );
+  if (response.status !== 'success' || !response.data) {
+    throw new Error(response.message ?? 'Unable to load university dashboard data.');
+  }
+  return response.data;
+}
+
+export async function fetchSecurityDashboardOverview(): Promise<SecurityDashboardOverview> {
+  const response = await apiRequest<ApiEnvelope<SecurityDashboardOverview>>(
+    '/api/dashboard/security.php',
+  );
+  if (response.status !== 'success' || !response.data) {
+    throw new Error(response.message ?? 'Unable to load security dashboard data.');
+  }
+  return response.data;
+}
+
+export async function fetchLibraryDashboardOverview(): Promise<LibraryDashboardOverview> {
+  const response = await apiRequest<ApiEnvelope<LibraryDashboardOverview>>(
+    '/api/dashboard/library.php',
+  );
+  if (response.status !== 'success' || !response.data) {
+    throw new Error(response.message ?? 'Unable to load library dashboard data.');
+  }
+  return response.data;
+}
+
+export async function fetchRepresentativeDashboardOverview(): Promise<RepresentativeDashboardOverview> {
+  const response = await apiRequest<ApiEnvelope<RepresentativeDashboardOverview>>(
+    '/api/dashboard/representative.php',
+  );
+  if (response.status !== 'success' || !response.data) {
+    throw new Error(response.message ?? 'Unable to load representative dashboard data.');
+  }
+  return response.data;
+}
+
+export function useApiCollection<T>(
+  loader: () => Promise<T[]>,
+  fallback: () => T[],
+  dependencies: unknown[] = [],
+) {
+  const [items, setItems] = useState<T[]>(fallback);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const load = async () => {
+      try {
+        const next = await loader();
+        if (isMounted) {
+          setItems(next.length > 0 ? next : fallback());
+        }
+      } catch {
+        if (isMounted) {
+          setItems(fallback());
+        }
+      }
+    };
+
+    void load();
+
+    return () => {
+      isMounted = false;
+    };
+  }, dependencies);
+
+  return items;
+}

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { PortalId, RoleType, User } from '../../types/srms';
 import { PORTALS } from '../../data/mockDatabase';
+import { loginWithApi } from '../../services/apiBridge';
 import { UniversityLogo } from '../common/UniversityLogo';
 import {
   ArrowLeft,
@@ -99,31 +100,65 @@ export const PortalLogin: React.FC<PortalLoginProps> = ({
 
   const theme = getThemeStyles();
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
+
+    if (!username.trim() || !password.trim()) {
+      setErrorMessage('Please enter both username and password.');
+      return;
+    }
+
     setLoading(true);
 
-    setTimeout(() => {
-      setLoading(false);
-      // Validate credentials against portal allowed roles
-      if (!username.trim() || !password.trim()) {
-        setErrorMessage('Please enter both username and password.');
+    const normalizedUsername = username.trim();
+    const normalizedPassword = password.trim();
+    const isDemoCredential =
+      normalizedUsername.toLowerCase() === portal.defaultUser.username.toLowerCase() &&
+      normalizedPassword === 'password123';
+
+    try {
+      const apiResult = await loginWithApi(normalizedUsername, normalizedPassword, portal.id);
+
+      if (apiResult.ok && apiResult.user) {
+        onLoginSuccess(apiResult.user);
         return;
       }
 
-      // Check if user is authorized for this portal
-      const targetUser: User = {
-        user_id: Date.now(),
-        username: username.trim(),
-        email: `${username.trim()}@dibru.ac.in`,
-        is_active: true,
-        role: portal.defaultUser.role,
-        display_name: portal.defaultUser.name,
-      };
+      if (isDemoCredential) {
+        const targetUser: User = {
+          user_id: Date.now(),
+          username: normalizedUsername,
+          email: `${normalizedUsername}@dibru.ac.in`,
+          is_active: true,
+          role: portal.defaultUser.role,
+          display_name: portal.defaultUser.name,
+        };
 
-      onLoginSuccess(targetUser);
-    }, 500);
+        onLoginSuccess(targetUser);
+        return;
+      }
+
+      setErrorMessage(apiResult.message || 'Invalid username or password for this portal.');
+    } catch (error) {
+      if (isDemoCredential) {
+        const targetUser: User = {
+          user_id: Date.now(),
+          username: normalizedUsername,
+          email: `${normalizedUsername}@dibru.ac.in`,
+          is_active: true,
+          role: portal.defaultUser.role,
+          display_name: portal.defaultUser.name,
+        };
+
+        onLoginSuccess(targetUser);
+        return;
+      }
+
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to reach the SRMS backend.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleFillDemo = () => {

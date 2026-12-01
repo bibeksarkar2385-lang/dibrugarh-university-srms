@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { db } from '../../data/mockDatabase';
+import { fetchAcademicResults, fetchStudents, useApiCollection } from '../../services/apiBridge';
 import { GraduationCap, AlertTriangle, CheckCircle2, TrendingUp, Award } from 'lucide-react';
 
 export const AcademicResultsModule: React.FC = () => {
-  const students = db.getStudents();
+  const students = useApiCollection(fetchStudents, () => db.getStudents());
   const ncDcRecords = db.getNcDcRecords();
-  const results = db.getAcademicResults();
+  const results = useApiCollection(fetchAcademicResults, () => db.getAcademicResults());
 
   return (
     <div className="space-y-6">
